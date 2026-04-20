@@ -13,6 +13,7 @@ router.post('/', authenticate, (req, res) => {
 
   const createOrder = db.transaction(() => {
     let totalPrice = 0;
+    const productsById = new Map();
     const normalizedItems = items.map((item) => ({
       productId: Number(item.productId),
       quantity: Number(item.quantity)
@@ -31,6 +32,7 @@ router.post('/', authenticate, (req, res) => {
         throw new Error('Insufficient stock');
       }
 
+      productsById.set(item.productId, product);
       totalPrice += product.price * item.quantity;
     }
 
@@ -42,7 +44,7 @@ router.post('/', authenticate, (req, res) => {
       .run(req.user.id, totalPrice, shippingName, shippingEmail, shippingAddress);
 
     for (const item of normalizedItems) {
-      const product = db.prepare('SELECT id, price, stock FROM products WHERE id = ?').get(item.productId);
+      const product = productsById.get(item.productId);
       db.prepare('INSERT INTO order_items (orderId, productId, quantity, price) VALUES (?, ?, ?, ?)').run(
         orderInfo.lastInsertRowid,
         item.productId,
